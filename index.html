@@ -253,6 +253,10 @@
                 </select>
                 <button>Hinzufügen</button>
             </form>
+            <div style="display: grid; gap: .6rem; margin-top: 1rem;">
+                <input id="neuekategorie" placeholder="Neue Kategorie, z. B. Auto" aria-label="Neue Kategorie">
+                <button type="button" id="kategorieplus">Kategorie anlegen</button>
+            </div>
         </section>
 
         <section class="karte">
@@ -262,11 +266,12 @@
 
         <section class="karte">
             <h2>Einträge</h2>
+            <input id="suche" type="search" placeholder="Suchen …" aria-label="Einträge suchen">
             <ul id="liste"></ul>
         </section>
         <section class="karte">
             <h2>Sicherung</h2>
-            <button type="button" id="export">Sicherung herunterladen</button>
+            <button type="button" id="export">Ausgaben herunterladen</button>
             <p class="klein">Sicherung wieder laden:</p>
             <input id="import" type="file" accept=".json">
         </section>
@@ -310,6 +315,16 @@
             if (!monat) return eintraege;
             return eintraege.filter(e => e.datum && e.datum.startsWith(monat));
         }
+        let eigene = JSON.parse(localStorage.getItem("ausgaben-tracker-kategorien")) || [];
+
+        // Auswahlliste neu füllen: Standard, eigene und schon benutzte Kategorien
+        function zeigeKategorien() {
+            const auswahl = el("kategorie").value;
+            const alle = new Set(["Essen", "Wohnen", "Freizeit", "Sonstiges", ...eigene,
+                ...eintraege.map(e => e.kategorie).filter(Boolean)]);
+            el("kategorie").replaceChildren(...[...alle].map(name => new Option(name)));
+            if (alle.has(auswahl)) el("kategorie").value = auswahl;
+        }
         function anzeigen() {
             function zeigeBudget() {
                 // Gewählter Monat, sonst der aktuelle
@@ -336,6 +351,7 @@
                 }
                 el("budgettext").textContent = text;
             }
+            zeigeKategorien();
             zeigeSummen();
             zeigeBudget();
             zeigeUebersicht();
@@ -393,8 +409,11 @@
         }
 
         function zeigeListe() {
+            const begriff = el("suche").value.trim().toLowerCase();
+            const treffer = sichtbar().filter(e =>
+                (e.text + " " + (e.cent < 0 ? e.kategorie || "" : "Einnahme")).toLowerCase().includes(begriff));
             el("liste").replaceChildren();
-            if (sichtbar().length === 0) {
+            if (treffer().length === 0) {
                 el("liste").append(neu("li", "klein", "Noch keine Einträge."));
             }
 
@@ -506,6 +525,17 @@
             localStorage.setItem("ausgaben-tracker-budget", el("budget").value);
             zeigeBudget();
         };
+        el("kategorieplus").onclick = () => {
+            const name = el("neuekategorie").value.trim();
+            if (!name) return;
+            if (!eigene.includes(name)) eigene.push(name);
+            localStorage.setItem("ausgaben-tracker-kategorien", JSON.stringify(eigene));
+            zeigeKategorien();
+            el("kategorie").value = name;
+            el("neuekategorie").value = "";
+        };
+        el("suche").oninput = zeigeListe;
+        if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
         anzeigen();
     </script>
 </body>
