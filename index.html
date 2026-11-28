@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="de">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ausgaben-Tracker</title>
+    <style>
+        /* Farben an einer Stelle: hier kannst du sie ändern */
+        :root {
+            color-scheme: light dark;
+            --hintergrund: #f3f4f8;
+            --karte: #ffffff;
+            --text: #1c1e26;
+            --grau: #6b7080;
+            --rand: #e2e4ec;
+            --akzent: #4f46e5;
+            --plus: #15803d;
+            --minus: #c0261f;
+        }
+
+        /* Dunkelmodus, wenn dein System dunkel eingestellt ist */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --hintergrund: #111218;
+                --karte: #1b1d26;
+                --text: #eceef5;
+                --grau: #9a9fb2;
+                --rand: #2d303d;
+                --akzent: #818cf8;
+                --plus: #4ade80;
+                --minus: #f87171;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--hintergrund);
+            color: var(--text);
+            font-family: system-ui, sans-serif;
+        }
+
+        main {
+            max-width: 560px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+            display: grid;
+            gap: 1rem;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.6rem;
+        }
+
+        h2 {
+            margin: 0 0 .75rem;
+            font-size: 1.05rem;
+        }
+
+        .karte {
+            background: var(--karte);
+            border: 1px solid var(--rand);
+            border-radius: 16px;
+            padding: 1.25rem;
+        }
+
+        .klein {
+            color: var(--grau);
+            font-size: .85rem;
+        }
+
+        .saldo {
+            font-size: 2.4rem;
+            font-weight: 700;
+        }
+
+        .summen {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .summen strong {
+            display: block;
+            font-size: 1.2rem;
+        }
+
+        form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: .6rem;
+        }
+
+        #text,
+        form button {
+            grid-column: 1 / -1;
+        }
+
+        input,
+        select,
+        button {
+            font: inherit;
+            color: inherit;
+            width: 100%;
+            padding: .7rem .8rem;
+            border: 1px solid var(--rand);
+            border-radius: 10px;
+            background: var(--karte);
+        }
+
+        input:focus,
+        select:focus,
+        button:focus-visible {
+            outline: 2px solid var(--akzent);
+            outline-offset: 1px;
+        }
+
+        select:disabled {
+            opacity: .45;
+        }
+
+        form button {
+            background: var(--akzent);
+            border: 0;
+            color: var(--karte);
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        #liste li {
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            padding: .65rem 0;
+            border-top: 1px solid var(--rand);
+        }
+
+        #liste li:first-child {
+            border-top: 0;
+        }
+
+        .name {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .name small {
+            display: block;
+            color: var(--grau);
+        }
+
+        .loeschen {
+            width: auto;
+            padding: .35rem .6rem;
+            color: var(--grau);
+            cursor: pointer;
+        }
+
+        .loeschen:hover {
+            color: var(--minus);
+            border-color: var(--minus);
+        }
+
+        .plus {
+            color: var(--plus);
+        }
+
+        .minus {
+            color: var(--minus);
+        }
+
+        #uebersicht li {
+            margin-bottom: .85rem;
+        }
+
+        .kopf {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: .3rem;
+        }
+
+        .spur {
+            height: 10px;
+            background: var(--hintergrund);
+            border-radius: 99px;
+            overflow: hidden;
+        }
+
+        .balken {
+            height: 100%;
+            background: var(--akzent);
+            border-radius: 99px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+        <h1>💶 Ausgaben-Tracker</h1>
+        <section class="karte">
+            <label class="klein" for="monat">Monat anzeigen (leer = alle)</label>
+            <input id="monat" type="month">
+        </section>
+
+        <section class="karte">
+            <div class="klein">Kontostand</div>
+            <div class="saldo" id="saldo"></div>
+            <div class="summen">
+                <div><span class="klein">Einnahmen</span><strong class="plus" id="einnahmen"></strong></div>
+                <div><span class="klein">Ausgaben</span><strong class="minus" id="ausgaben"></strong></div>
+            </div>
+        </section>
+
+        <section class="karte">
+            <h2>Neuer Eintrag</h2>
+            <form id="formular">
+                <input id="text" placeholder="Wofür? z. B. Miete" aria-label="Beschreibung" required>
+                <input id="betrag" type="number" step="0.01" min="0.01" placeholder="Betrag in Euro" aria-label="Betrag"
+                    required>
+                <input id="datum" type="date" aria-label="Datum" required>
+                <select id="art" aria-label="Art">
+                    <option value="ausgabe">Ausgabe</option>
+                    <option value="einnahme">Einnahme</option>
+                </select>
+                <select id="kategorie" aria-label="Kategorie">
+                    <option>Essen</option>
+                    <option>Wohnen</option>
+                    <option>Freizeit</option>
+                    <option>Sonstiges</option>
+                </select>
+                <button>Hinzufügen</button>
+            </form>
+        </section>
+
+        <section class="karte">
+            <h2>Ausgaben pro Kategorie</h2>
+            <ul id="uebersicht"></ul>
+        </section>
+
+        <section class="karte">
+            <h2>Einträge</h2>
+            <ul id="liste"></ul>
+        </section>
+        <section class="karte">
+            <h2>Sicherung</h2>
+            <button type="button" id="export">Sicherung herunterladen</button>
+            <p class="klein">Sicherung wieder laden:</p>
+            <input id="import" type="file" accept=".json">
+        </section>
+    </main>
+
+    <script>
+        const SCHLUESSEL = "ausgaben-tracker";
+        const el = id => document.getElementById(id);
+
+        // Gespeicherte Einträge laden (oder mit leerer Liste starten)
+        let eintraege = [];
+        try {
+            eintraege = JSON.parse(localStorage.getItem(SCHLUESSEL)) || [];
+        } catch (fehler) {
+            console.warn("Laden fehlgeschlagen", fehler);
+        }
+
+        function speichern() {
+            try {
+                localStorage.setItem(SCHLUESSEL, JSON.stringify(eintraege));
+            } catch (fehler) {
+                alert("Speichern ist in diesem Browser nicht möglich.");
+            }
+        }
+
+        // Wir rechnen in Cent, damit es keine Rundungsfehler gibt
+        function alsEuro(cent) {
+            return (cent / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+        }
+
+        // Kleiner Helfer: erstellt ein Element mit Klasse und Text
+        function neu(tag, klasse = "", text = "") {
+            const element = document.createElement(tag);
+            element.className = klasse;
+            element.textContent = text;
+            return element;
+        }
+        // Nur die Einträge des gewählten Monats (ohne Auswahl: alle)
+        function sichtbar() {
+            const monat = el("monat").value; // z. B. "2026-11"
+            if (!monat) return eintraege;
+            return eintraege.filter(e => e.datum && e.datum.startsWith(monat));
+        }
+        function anzeigen() {
+            zeigeSummen();
+            zeigeUebersicht();
+            zeigeListe();
+        }
+
+        function zeigeSummen() {
+            let einnahmen = 0;
+            let ausgaben = 0;
+            for (const eintrag of sichtbar()) {
+                if (eintrag.cent > 0) einnahmen += eintrag.cent;
+                else ausgaben -= eintrag.cent;
+            }
+            el("saldo").textContent = alsEuro(einnahmen - ausgaben);
+            el("einnahmen").textContent = alsEuro(einnahmen);
+            el("ausgaben").textContent = alsEuro(ausgaben);
+        }
+
+        function zeigeUebersicht() {
+            // Ausgaben je Kategorie zusammenzählen
+            const summen = {};
+            for (const eintrag of sichtbar()) {
+                if (eintrag.cent >= 0) continue; // Einnahmen überspringen
+                const kategorie = eintrag.kategorie || "Ohne Kategorie";
+                summen[kategorie] = (summen[kategorie] || 0) - eintrag.cent;
+            }
+
+            // Größte Ausgaben zuerst
+            const sortiert = Object.entries(summen).sort((a, b) => b[1] - a[1]);
+            const gesamt = sortiert.reduce((summe, [, cent]) => summe + cent, 0);
+
+            el("uebersicht").replaceChildren();
+            if (sortiert.length === 0) {
+                el("uebersicht").append(neu("li", "klein", "Noch keine Ausgaben."));
+            }
+
+            for (const [kategorie, cent] of sortiert) {
+                const anteil = (cent / gesamt) * 100;
+
+                const kopf = neu("div", "kopf");
+                kopf.append(
+                    neu("span", "", kategorie),
+                    neu("span", "", `${alsEuro(cent)} · ${Math.round(anteil)} %`)
+                );
+
+                const spur = neu("div", "spur");
+                const balken = neu("div", "balken");
+                balken.style.width = anteil + "%";
+                spur.append(balken);
+
+                const zeile = neu("li");
+                zeile.append(kopf, spur);
+                el("uebersicht").append(zeile);
+            }
+        }
+
+        function zeigeListe() {
+            el("liste").replaceChildren();
+            if (sichtbar().length === 0) {
+                el("liste").append(neu("li", "klein", "Noch keine Einträge."));
+            }
+
+            // Neueste Einträge oben (Kopie umdrehen, Original bleibt gleich)
+            for (const eintrag of [...sichtbar()].reverse()) {
+                const istAusgabe = eintrag.cent < 0;
+
+                const name = neu("span", "name", eintrag.text);
+                let info = istAusgabe ? eintrag.kategorie || "Ohne Kategorie" : "Einnahme";
+                if (eintrag.datum) {
+                    info += " · " + new Date(eintrag.datum).toLocaleDateString("de-DE");
+                }
+                name.append(neu("small", "", info));
+
+                const wert = neu("span", istAusgabe ? "minus" : "plus", alsEuro(eintrag.cent));
+
+                const loeschen = neu("button", "loeschen", "✕");
+                loeschen.title = "Löschen";
+                loeschen.onclick = () => {
+                    eintraege = eintraege.filter(e => e !== eintrag);
+                    speichern();
+                    anzeigen();
+                };
+
+                const zeile = neu("li");
+                zeile.append(name, wert, loeschen);
+                el("liste").append(zeile);
+            }
+        }
+
+        // Bei Einnahmen braucht man keine Kategorie
+        el("art").onchange = () => {
+            el("kategorie").disabled = el("art").value === "einnahme";
+        };
+
+        el("formular").onsubmit = ereignis => {
+            ereignis.preventDefault(); // Seite nicht neu laden
+            const cent = Math.round(Number(el("betrag").value) * 100);
+            const vorzeichen = el("art").value === "ausgabe" ? -1 : 1;
+
+            eintraege.push({
+                text: el("text").value.trim(),
+                cent: cent * vorzeichen,
+                kategorie: el("kategorie").value,
+                datum: el("datum").value
+            });
+            speichern();
+            anzeigen();
+
+            // Nur Text und Betrag leeren, die Auswahl bleibt erhalten
+            el("text").value = "";
+            el("betrag").value = "";
+            el("text").focus();
+        };
+
+        // "sv-SE" liefert das Format Jahr-Monat-Tag, das das Datumsfeld braucht
+        el("datum").value = new Date().toLocaleDateString("sv-SE");
+        el("monat").onchange = anzeigen;
+        // Alle Einträge als Datei herunterladen
+        el("export").onclick = () => {
+            const datei = new Blob([JSON.stringify(eintraege, null, 2)], { type: "application/json" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(datei);
+            link.download = "ausgaben-sicherung-" + new Date().toLocaleDateString("sv-SE") + ".json";
+            link.click();
+        };
+
+        // Eine Sicherung wieder laden
+        el("import").onchange = async () => {
+            try {
+                const daten = JSON.parse(await el("import").files[0].text());
+                const gueltig = Array.isArray(daten) &&
+                    daten.every(e => typeof e.text === "string" && Number.isInteger(e.cent));
+                if (!gueltig) throw new Error("Falsches Format");
+                if (confirm("Aktuelle Einträge durch die Sicherung ersetzen?")) {
+                    eintraege = daten;
+                    speichern();
+                    anzeigen();
+                }
+            } catch (fehler) {
+                alert("Das ist keine gültige Sicherung.");
+            }
+            el("import").value = "";
+        };
+        anzeigen();
+    </script>
+</body>
+
+</html>
