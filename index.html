@@ -213,6 +213,14 @@
     <main>
         <h1>💶 Ausgaben-Tracker</h1>
         <section class="karte">
+            <h2>Monatsbudget</h2>
+            <input id="budget" type="number" min="0" placeholder="Budget in Euro" aria-label="Monatsbudget">
+            <p class="klein" id="budgettext"></p>
+            <div class="spur">
+                <div class="balken" id="budgetbalken"></div>
+            </div>
+        </section>
+        <section class="karte">
             <label class="klein" for="monat">Monat anzeigen (leer = alle)</label>
             <input id="monat" type="month">
         </section>
@@ -303,7 +311,33 @@
             return eintraege.filter(e => e.datum && e.datum.startsWith(monat));
         }
         function anzeigen() {
+            function zeigeBudget() {
+                // Gewählter Monat, sonst der aktuelle
+                const monat = el("monat").value || new Date().toLocaleDateString("sv-SE").slice(0, 7);
+                const budget = Math.round(Number(el("budget").value) * 100);
+
+                let ausgegeben = 0;
+                for (const e of eintraege) {
+                    if (e.cent < 0 && e.datum && e.datum.startsWith(monat)) ausgegeben -= e.cent;
+                }
+
+                const anteil = budget > 0 ? (ausgegeben / budget) * 100 : 0;
+                el("budgetbalken").style.width = Math.min(anteil, 100) + "%";
+                el("budgetbalken").style.background =
+                    anteil > 100 ? "var(--minus)" : anteil >= 80 ? "orange" : "var(--akzent)";
+
+                const name = new Date(monat + "-01").toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+                let text = "Gib oben dein Budget ein.";
+                if (budget > 0 && ausgegeben > budget) {
+                    text = "⚠️ " + name + ": " + alsEuro(ausgegeben - budget) + " über dem Budget!";
+                } else if (budget > 0) {
+                    text = name + ": noch " + alsEuro(budget - ausgegeben) + " übrig";
+                    if (anteil >= 80) text = "Fast aufgebraucht. " + text;
+                }
+                el("budgettext").textContent = text;
+            }
             zeigeSummen();
+            zeigeBudget();
             zeigeUebersicht();
             zeigeListe();
         }
@@ -386,7 +420,11 @@
                 };
 
                 const zeile = neu("li");
-                zeile.append(name, wert, loeschen);
+                const aendern = neu("button", "loeschen", "✎");
+                aendern.title = "Bearbeiten";
+                aendern.onclick = () => bearbeiten(eintrag);
+
+                zeile.append(name, wert, aendern, loeschen);
                 el("liste").append(zeile);
             }
         }
@@ -396,21 +434,38 @@
             el("kategorie").disabled = el("art").value === "einnahme";
         };
 
+        let bearbeitet = null; // der Eintrag, der gerade geändert wird
+
+        function bearbeiten(eintrag) {
+            bearbeitet = eintrag;
+            el("text").value = eintrag.text;
+            el("betrag").value = Math.abs(eintrag.cent) / 100;
+            el("art").value = eintrag.cent < 0 ? "ausgabe" : "einnahme";
+            el("kategorie").value = eintrag.kategorie || "Sonstiges";
+            el("kategorie").disabled = eintrag.cent > 0;
+            el("datum").value = eintrag.datum || "";
+            el("formular").querySelector("button").textContent = "Änderung speichern";
+            el("text").focus();
+        }
         el("formular").onsubmit = ereignis => {
-            ereignis.preventDefault(); // Seite nicht neu laden
+            ereignis.preventDefault();
             const cent = Math.round(Number(el("betrag").value) * 100);
             const vorzeichen = el("art").value === "ausgabe" ? -1 : 1;
-
-            eintraege.push({
+            const daten = {
                 text: el("text").value.trim(),
                 cent: cent * vorzeichen,
                 kategorie: el("kategorie").value,
                 datum: el("datum").value
-            });
+            };
+
+            // Vorhandenen Eintrag ändern oder neuen anlegen
+            if (bearbeitet && eintraege.includes(bearbeitet)) Object.assign(bearbeitet, daten);
+            else eintraege.push(daten);
+
+            bearbeitet = null;
+            el("formular").querySelector("button").textContent = "Hinzufügen";
             speichern();
             anzeigen();
-
-            // Nur Text und Betrag leeren, die Auswahl bleibt erhalten
             el("text").value = "";
             el("betrag").value = "";
             el("text").focus();
@@ -444,6 +499,12 @@
                 alert("Das ist keine gültige Sicherung.");
             }
             el("import").value = "";
+        };
+        // Budget laden und bei jeder Eingabe speichern
+        el("budget").value = localStorage.getItem("ausgaben-tracker-budget") || "";
+        el("budget").oninput = () => {
+            localStorage.setItem("ausgaben-tracker-budget", el("budget").value);
+            zeigeBudget();
         };
         anzeigen();
     </script>
